@@ -76,9 +76,9 @@ class OAuth2FilterBase(QgsServerFilter):
       self.verify_tls,
     )
 
-    self.access_token_url = resolve.token_uri
-    self.authenticate_url = resolve.authorization_uri
-    self.user_info_url = resolve.userinfo_uri
+    self.access_token_url = self.auth_client.token_uri
+    self.authenticate_url = self.auth_client.authorization_uri
+    self.user_info_url = self.auth_client.userinfo_uri
 
     self.log(f"init: access_token_url:{self.access_token_url}")
     self.log(f"init: authenticate_url:{self.authenticate_url}")
