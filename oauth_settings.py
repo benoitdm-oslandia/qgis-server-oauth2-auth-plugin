@@ -23,5 +23,6 @@ OAUTH2_SCOPE = os.environ.get("OAUTH2_SCOPE")
 OAUTH2_VERIFY_TLS = os.environ.get("OAUTH2_VERIFY_TLS", "TRUE")
 OAUTH2_DEBUG = os.environ.get("OAUTH2_DEBUG", "FALSE")
 OAUTH2_FORCE_HTTPS = os.environ.get("OAUTH2_FORCE_HTTPS", "FALSE")
+OAUTH2_CACHE_PATH = os.environ.get("OAUTH2_CACHE_PATH", "/tmp")
 # This is optional and provider-dependant
 OAUTH2_VERIFY_URL = os.environ.get("OAUTH2_VERIFY_URL", "FALSE")

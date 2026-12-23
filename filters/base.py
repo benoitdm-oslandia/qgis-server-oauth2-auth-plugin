@@ -59,9 +59,9 @@ class OAuth2FilterBase(QgsServerFilter):
     self.scope = OAUTH2_SCOPE
 
     # Store request_token -> dicts of request_token information
-    self.request_storage = SqliteCache("/tmp/outh2_request_storage")
+    self.request_storage = SqliteCache(OAUTH2_CACHE_PATH + "/oauth2_request_storage")
     # Store oauth_token -> dict of oauth token information
-    self.token_storage = SqliteCache("/tmp/outh2_token_storage")
+    self.token_storage = SqliteCache(OAUTH2_CACHE_PATH + "/oauth2_token_storage")
 
     self.log(f"init: access_token_url:{self.access_token_url}")
     self.log(f"init: authenticate_url:{self.authenticate_url}")
