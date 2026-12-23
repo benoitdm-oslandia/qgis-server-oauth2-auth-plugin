@@ -52,6 +52,8 @@ class OAuth2FilterBase(QgsServerFilter):
     # Configuration variables
     self.access_token_url = OAUTH2_ACCESS_TOKEN_URL
     self.authenticate_url = OAUTH2_AUTHENTICATE_URL
+    self.user_info_url = OAUTH2_USER_INFO_URL
+    self.auth_server_url = OAUTH2_SERVER_URL
     self.verify_tls = str2bool(OAUTH2_VERIFY_TLS)
     self.debug = str2bool(OAUTH2_DEBUG)
     self.force_https = str2bool(OAUTH2_FORCE_HTTPS)
@@ -63,12 +65,31 @@ class OAuth2FilterBase(QgsServerFilter):
     # Store oauth_token -> dict of oauth token information
     self.token_storage = SqliteCache(OAUTH2_CACHE_PATH + "/oauth2_token_storage")
 
+    self.auth_client = OAuthClient(
+      OAUTH2_CLIENT_ID,
+      OAUTH2_CLIENT_SECRET,
+      self.get_callback_url(),
+      self.auth_server_url,
+      self.authenticate_url,
+      self.access_token_url,
+      self.user_info_url,
+      self.verify_tls,
+    )
+
+    self.access_token_url = resolve.token_uri
+    self.authenticate_url = resolve.authorization_uri
+    self.user_info_url = resolve.userinfo_uri
+
     self.log(f"init: access_token_url:{self.access_token_url}")
     self.log(f"init: authenticate_url:{self.authenticate_url}")
+    self.log(f"init: user_info_url:{self.user_info_url}")
     self.log(f"init: scope:{self.scope}")
     self.log(f"init: verify_tls:{self.verify_tls}")
     self.log(f"init: force_https:{self.force_https}")
     self.log(f"init: debug:{self.debug}")
+
+    if self.access_token_url is None or self.authenticate_url is None or self.user_info_url is None:
+      raise OAuthException("Unable to resolve urls from auth server or missing env var")
 
   def log(self, msg):
     QgsMessageLog.logMessage(f"[OAUTH2] {msg}")
@@ -137,15 +158,7 @@ class OAuth2FilterBase(QgsServerFilter):
       self.log(f"login: saved in cache: {request_token} = {url}")
 
     # Step 3. Redirect the user to the authentication URL.
-    client = OAuthClient(
-      OAUTH2_CLIENT_ID,
-      OAUTH2_CLIENT_SECRET,
-      self.get_callback_url(),
-      self.authenticate_url,
-      self.access_token_url,
-      self.verify_tls,
-    )
-    self.redirect_url = client.get_authorization_code_uri(state=request_token)
+    self.redirect_url = self.auth_client.get_authorization_code_uri(state=request_token)
     if self.scope is not None:
       self.redirect_url += f"&scope={self.scope}"
 
@@ -167,20 +180,12 @@ class OAuth2FilterBase(QgsServerFilter):
     request = iface.requestHandler()
 
     # Step 1. Use the request token in the session to build a new client.
-    callback_url = self.get_callback_url()
-    self.logDebug(f"authenticated: will create client with callback_url:{callback_url} / access_token_url:{self.access_token_url}")
-    client = OAuthClient(
-      OAUTH2_CLIENT_ID,
-      OAUTH2_CLIENT_SECRET,
-      callback_url,
-      self.authenticate_url,
-      self.access_token_url,
-      self.verify_tls,
-    )
+    # callback_url = self.get_callback_url()
+    # self.logDebug(f"authenticated: will create client with callback_url:{callback_url} / access_token_url:{self.access_token_url}")
 
     # Step 2. Request the authorized access token from Github.
     self.logDebug(f"authenticated: Calling client.get_token with verifier_token:{verifier_token}")
-    content = client.get_token(verifier_token)
+    content = self.auth_client.get_token(verifier_token)
     """
         You get back something like this:
         u'access_token=a9f2e579db08e3883a24c46f2eaa55a67995ade6&scope=&token_type=bearer'
@@ -204,6 +209,9 @@ class OAuth2FilterBase(QgsServerFilter):
           options={"verify_signature": False},
         )
         self.log(f"authenticated: claims: {claims}")
+        userinfo = self.auth_client.get_userinfo(access_token)
+        self.log(f"authenticated: userinfo: {userinfo}")
+
       except Exception as e:
         self.log(f"authenticated: unable to read claims: {e}")
     self.token_storage[access_token["access_token"]] = str(access_token).encode("utf-8")

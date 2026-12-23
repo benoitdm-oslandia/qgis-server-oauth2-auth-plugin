@@ -9,8 +9,10 @@ class OAuthClient:
     client_id,
     client_secret,
     redirect_uri,
+    server_uri,
     authorization_uri,
     token_uri,
+    userinfo_uri,
     verify,
   ):
     """Constructor for OAuth 2.0 Client.
@@ -21,19 +23,46 @@ class OAuthClient:
     :type client_secret: str
     :param redirect_uri: Client redirect URI: handle provider response.
     :type redirect_uri: str
+    :param server_uri: Client redirect URI: handle provider response.
+    :type server_uri: str
     :param authorization_uri: Provider authorization URI.
     :type authorization_uri: str
     :param token_uri: Provider token URI.
     :type token_uri: str
+    :param token_uri: Provider token URI.
+    :type token_uri: str
+    :param userinfo_uri: Provider token URI.
+    :type userinfo_uri: str
     :param verify: verify the server's TLS certificate.
     :type verify: bool
     """
     self.client_id = client_id
     self.client_secret = client_secret
     self.redirect_uri = redirect_uri
+    self.server_uri = server_uri
     self.authorization_uri = authorization_uri
     self.token_uri = token_uri
+    self.userinfo_uri = userinfo_uri
     self.verify = verify
+
+    if self.server_uri is not None and (self.authorization_uri is None or self.token_uri is None or self.userinfo_uri is None):
+      # resolve uri via .well-known/openid-configuration
+      response = self.http_get(self.server_uri + "/.well-known/openid-configuration")
+      try:
+        content = response.json()
+      except TypeError:
+        content = response.json
+      except:  # noqa: E722
+        content = response.text
+
+      try:
+        content_dict = dict(content)
+      except (AttributeError, TypeError):
+        content_dict = content
+
+      self.authorization_uri = content_dict["authorization_endpoint"]
+      self.token_uri = content_dict["token_endpoint"]
+      self.userinfo_uri = content_dict["userinfo_endpoint"]
 
   @property
   def default_response_type(self):
@@ -87,6 +116,19 @@ class OAuthClient:
       raise ValueError(f"Protocol must be HTTPS, invalid URL: {url}")
     return requests.post(url, data, verify=self.verify)
 
+  def http_get(self, url, headers=None):
+    """POST to URL and get result as a response object.
+
+    :param url: URL to POST.
+    :type url: str
+    :param data: Data to send in the form body.
+    :type data: str
+    :rtype: requests.Response
+    """
+    if not url.startswith("https://"):
+      raise ValueError(f"Protocol must be HTTPS, invalid URL: {url}")
+    return requests.get(url, headers=headers, verify=self.verify)
+
   def get_authorization_code_uri(self, **params):
     """Construct a full URL that can be used to obtain an authorization
     code from the provider authorization_uri. Use this URI in a client
@@ -118,6 +160,24 @@ class OAuthClient:
       }
     )
     response = self.http_post(self.token_uri, params)
+    try:
+      return response.json()
+    except TypeError:
+      return response.json
+    except:  # noqa: E722
+      return response.text
+
+  def get_userinfo(self, access_token, **params):
+    """Get user info the provider.
+
+    :param code: Authorization code.
+    :type code: str
+    :return: Dict containing access token, refresh token, etc.
+    :rtype: dict
+    """
+    headers = dict()
+    headers["Authorization"] = "Bearer " + access_token
+    response = self.http_get(self.userinfo_uri, headers)
     try:
       return response.json()
     except TypeError:
