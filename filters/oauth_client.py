@@ -176,7 +176,7 @@ class OAuthClient:
     :rtype: dict
     """
     headers = dict()
-    headers["Authorization"] = "Bearer " + str(access_token)
+    headers["Authorization"] = "Bearer " + access_token
     response = self.http_get(self.userinfo_uri, headers)
     try:
       return response.json()

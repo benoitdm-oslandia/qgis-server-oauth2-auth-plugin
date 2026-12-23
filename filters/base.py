@@ -209,7 +209,7 @@ class OAuth2FilterBase(QgsServerFilter):
           options={"verify_signature": False},
         )
         self.log(f"authenticated: claims: {claims}")
-        userinfo = self.auth_client.get_userinfo(access_token)
+        userinfo = self.auth_client.get_userinfo(access_token["access_token"])
         self.log(f"authenticated: userinfo: {userinfo}")
 
       except Exception as e:
